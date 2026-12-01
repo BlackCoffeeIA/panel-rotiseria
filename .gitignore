@@ -1,0 +1,43 @@
+# Dependencias y builds
+node_modules/
+.next/
+out/
+dist/
+build/
+*.tsbuildinfo
+next-env.d.ts
+
+# Variables de entorno (solo se versionan los ejemplos)
+.env
+.env.*
+!.env.example
+!.env.production.example
+!.env.pc.example
+
+# Datos locales, sesiones y archivos sensibles
+data/
+backups/
+uploads/
+**/auth_info*/
+**/baileys-session*/
+# Sesión de WhatsApp del bot si se ejecuta fuera de Docker
+bot/session/
+**/wa_session/
+*.sqlite
+*.db
+*.dump
+*.sql.gz
+*.pem
+*.key
+
+# Logs y cobertura
+*.log
+npm-debug.log*
+coverage/
+
+# Editor / SO
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/*
+!.vscode/extensions.json

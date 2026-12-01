@@ -1,0 +1,8 @@
+# Forzar LF en todo el repo (WSL / Windows)
+* text=auto eol=lf
+*.sh text eol=lf
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary

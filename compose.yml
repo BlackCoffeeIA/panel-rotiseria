@@ -1,0 +1,217 @@
+# Base común para desarrollo y producción.
+# Uso: docker compose -f compose.yml -f compose.dev.yml up -d
+#      docker compose -f compose.yml -f compose.prod.yml up -d
+
+name: ${COMPOSE_PROJECT_NAME:-rotiseria-panel}
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:?Definí POSTGRES_DB en .env}
+      POSTGRES_USER: ${POSTGRES_USER:?Definí POSTGRES_USER en .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Definí POSTGRES_PASSWORD en .env}
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+      PGTZ: ${TZ:-America/Argentina/Buenos_Aires}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - backend
+
+  redis:
+    image: redis:7-alpine
+    # AOF activado: los streams pendientes sobreviven a un reinicio.
+    # La contraseña llega por variable de entorno, no queda escrita en el archivo.
+    command: ["sh", "-c", "exec redis-server --appendonly yes --appendfsync everysec --requirepass \"$${REDIS_PASSWORD}\""]
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:?Definí REDIS_PASSWORD en .env}
+      # redis-cli toma la contraseña de aquí (healthcheck sin exponerla en argumentos).
+      REDISCLI_AUTH: ${REDIS_PASSWORD}
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - backend
+
+  panel:
+    build:
+      context: ./panel
+    environment:
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+      # Rol de aplicación (sin DDL). Nunca el rol dueño.
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${APP_DB_USER:?Definí APP_DB_USER en .env}
+      PGPASSWORD: ${APP_DB_PASSWORD:?Definí APP_DB_PASSWORD en .env}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      PANEL_ORIGIN: ${PANEL_ORIGIN:?Definí PANEL_ORIGIN en .env}
+      UPLOADS_DIR: /app/uploads
+      # Token del canal interno bot → panel (/api/internal/bot/*). Vacío = canal deshabilitado.
+      BOT_INTERNAL_TOKEN: ${BOT_INTERNAL_TOKEN:-}
+      # Solo para mostrar en Configuración si los avisos automáticos están prendidos en el servidor.
+      WHATSAPP_NOTIFICATIONS_ENABLED: ${WHATSAPP_NOTIFICATIONS_ENABLED:-false}
+    volumes:
+      # Imágenes de productos subidas desde el panel (persistentes, fuera de Git).
+      - uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend
+
+  # WhatsApp (Baileys) + despachador del outbox + consumidores de Redis Streams. Sin puertos publicados.
+  bot:
+    build:
+      context: ./bot
+    environment:
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+      APP_ENV: ${APP_ENV:-production}
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${APP_DB_USER:?Definí APP_DB_USER en .env}
+      PGPASSWORD: ${APP_DB_PASSWORD:?Definí APP_DB_PASSWORD en .env}
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      WHATSAPP_SESSION_DIR: /app/session
+      # info por defecto; debug agrega metadatos de diagnóstico (nunca números, nombres ni textos).
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      WHATSAPP_QR_TERMINAL: ${WHATSAPP_QR_TERMINAL:-false}
+      WHATSAPP_NOTIFICATIONS_ENABLED: ${WHATSAPP_NOTIFICATIONS_ENABLED:-false}
+      WHATSAPP_NOTIFY_MAX_AGE_MINUTES: ${WHATSAPP_NOTIFY_MAX_AGE_MINUTES:-30}
+      WHATSAPP_SEND_ALLOWLIST: ${WHATSAPP_SEND_ALLOWLIST:-}
+      WHATSAPP_SEND_DELAY_MIN_MS: ${WHATSAPP_SEND_DELAY_MIN_MS:-2000}
+      WHATSAPP_SEND_DELAY_MAX_MS: ${WHATSAPP_SEND_DELAY_MAX_MS:-4000}
+      # IA. Apagada salvo AI_ENABLED=true; además un ADMIN debe activarla en Configuración.
+      AI_ENABLED: ${AI_ENABLED:-false}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_BASE_URL: ${OPENAI_BASE_URL:-}
+      OPENAI_MODEL: ${OPENAI_MODEL:-}
+      OPENAI_REASONING_EFFORT: ${OPENAI_REASONING_EFFORT:-}
+      OPENAI_TRANSCRIBE_MODEL: ${OPENAI_TRANSCRIBE_MODEL:-}
+      AI_PRICE_INPUT_USD_PER_MTOK: ${AI_PRICE_INPUT_USD_PER_MTOK:-}
+      AI_PRICE_OUTPUT_USD_PER_MTOK: ${AI_PRICE_OUTPUT_USD_PER_MTOK:-}
+      AI_PRICE_TRANSCRIBE_USD_PER_MIN: ${AI_PRICE_TRANSCRIBE_USD_PER_MIN:-}
+      AI_MAX_REPLIES_PER_CONVERSATION_PER_DAY: ${AI_MAX_REPLIES_PER_CONVERSATION_PER_DAY:-40}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-30000}
+      AI_DEBOUNCE_MS: ${AI_DEBOUNCE_MS:-4000}
+      PANEL_INTERNAL_URL: ${PANEL_INTERNAL_URL:-http://panel:3000}
+      BOT_INTERNAL_TOKEN: ${BOT_INTERNAL_TOKEN:-}
+    volumes:
+      # Sesión de WhatsApp (credenciales del dispositivo vinculado). Nunca en Git ni en logs.
+      - wa_session:/app/session
+    # Tiempo para cerrar la conexión ordenadamente (conserva la sesión).
+    stop_grace_period: 15s
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - backend
+
+  # Copias de seguridad automáticas: una por día (si la PC estuvo apagada, apenas vuelve a levantarse). Guarda base e
+  # imágenes en ./backups (BACKUP_DIR). Copia manual: scripts/backup.sh. Restaurar: scripts/restore.sh.
+  backup:
+    image: rotiseria-backup:local
+    build:
+      context: ./ops/backup
+    restart: unless-stopped
+    environment:
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+      # Rol dueño (como las migraciones): la copia incluye el esquema completo y los permisos.
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      BACKUP_ENABLED: ${BACKUP_ENABLED:-true}
+      BACKUP_KEEP: ${BACKUP_KEEP:-14}
+      BACKUP_ENCRYPTION_KEY: ${BACKUP_ENCRYPTION_KEY:-}
+      # Dueño de los archivos en la PC (Linux/WSL): el primer usuario suele ser 1000.
+      BACKUP_UID: ${BACKUP_UID:-1000}
+      BACKUP_GID: ${BACKUP_GID:-1000}
+    volumes:
+      - uploads:/uploads:ro
+      - ${BACKUP_DIR:-./backups}:/backups
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+  # Herramientas del panel (crear usuarios, regenerar contraseñas). La imagen de producción no trae `tsx` ni los
+  # scripts; esta sí. No arranca con `up`; se usa con scripts/reset-password.sh o:
+  #   docker compose -f compose.yml -f compose.prod.yml run --rm panel-tools npm run user:create -- …
+  panel-tools:
+    image: rotiseria-panel:tools
+    build:
+      context: ./panel
+      target: dev
+    profiles: ["tools"]
+    environment:
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${APP_DB_USER}
+      PGPASSWORD: ${APP_DB_PASSWORD}
+    command: ["npm", "run", "user:create"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+  # Servicio efímero de migraciones. No arranca con `up`; se usa con:
+  #   docker compose -f compose.yml -f compose.dev.yml run --rm migrate [up|status|verify|seed]
+  migrate:
+    image: postgres:16-alpine
+    profiles: ["tools"]
+    entrypoint: ["bash", "/db/scripts/migrate.sh"]
+    command: ["up"]
+    environment:
+      PGHOST: postgres
+      PGPORT: "5432"
+      PGDATABASE: ${POSTGRES_DB}
+      PGUSER: ${POSTGRES_USER}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      APP_DB_USER: ${APP_DB_USER:?Definí APP_DB_USER en .env}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Definí APP_DB_PASSWORD en .env}
+      APP_ENV: ${APP_ENV:-production}
+      TZ: ${TZ:-America/Argentina/Buenos_Aires}
+    volumes:
+      - ./db:/db:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - backend
+
+networks:
+  backend: {}
+
+volumes:
+  # Persistentes: `docker compose down` NO los borra. `down -v` SÍ los elimina.
+  pgdata: {}
+  redisdata: {}
+  uploads: {}
+  # Sesión de Baileys: borrarla obliga a vincular WhatsApp de nuevo con un QR.
+  wa_session: {}

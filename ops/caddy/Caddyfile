@@ -1,0 +1,26 @@
+# Reverse proxy HTTPS de producción (servicio `caddy` en compose.prod.yml).
+# Con un dominio real (PANEL_DOMAIN=pedidos.mirotiseria.com), Caddy pide y renueva solo el certificado de Let's Encrypt:
+# el dominio tiene que apuntar a este servidor y los puertos 80 y 443 tienen que estar abiertos.
+# Con PANEL_DOMAIN=localhost usa un certificado local (solo para probar).
+{$PANEL_DOMAIN} {
+	encode zstd gzip
+
+	# Canal interno bot → panel: nunca desde internet (el bot entra por la red de Docker).
+	@internal path /api/internal /api/internal/*
+	respond @internal 404
+
+	# Fotos y logo: máximo 2 MB en el panel; margen para el formulario.
+	request_body {
+		max_size 5MB
+	}
+
+	header {
+		# Solo HTTPS durante un año (el navegador no vuelve a intentar por http).
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# Caddy reemplaza X-Forwarded-For con la IP real del cliente (no confía en la que manda el navegador):
+	# el panel la usa para el límite de intentos de login.
+	reverse_proxy panel:3000
+}

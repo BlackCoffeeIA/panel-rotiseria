@@ -1,0 +1,15 @@
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/*.log
+.git
+.env
+.env.*
+!.env.example
+data
+backups
+uploads
+docs
+**/auth_info*
+**/baileys-session*

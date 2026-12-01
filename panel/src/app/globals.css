@@ -1,0 +1,171 @@
+@import "tailwindcss";
+
+/* Tokens del sistema de diseño. Modo oscuro por defecto; el claro redefine los colores
+   en [data-theme="light"] (más abajo). */
+@theme {
+  --font-sans: var(--font-poppins), ui-sans-serif, system-ui, sans-serif;
+
+  --color-bg: #0b0f17;
+  /* Negro puro: coincide con el fondo del logo oficial. */
+  --color-sidebar: #000000;
+  --color-surface: #141b26;
+  --color-surface-2: #1c2433;
+  --color-surface-3: #262f41;
+  --color-border: #2c3648;
+  --color-fg: #f5f7fa;
+  --color-muted: #9aa4b2;
+  /* Gris de textos secundarios chicos: contraste ≥ 4,5:1 sobre las tarjetas. */
+  --color-subtle: #8590a0;
+
+  --color-brand: #ff2d78;
+  --color-brand-strong: #e0185f;
+  --color-brand-soft: #ff2d7826;
+
+  --color-status-new: #f43f5e;
+  --color-status-preparing: #f59e0b;
+  --color-status-ready: #22c55e;
+  --color-status-delivery: #3b82f6;
+  --color-status-done: #64748b;
+  --color-status-cancelled: #ef4444;
+  /* Fondos llenos con texto blanco (contadores de Pedidos, columnas de Cocina, botones de avance): más oscuros que
+     los de estado para que el blanco se lea (contraste ≥ 4,5:1). */
+  --color-fill-new: #e11d48;
+  --color-fill-preparing: #c2410c;
+  --color-fill-ready: #15803d;
+  --color-fill-delivery: #2563eb;
+
+  /* Burbujas de Chats: celeste = IA, verde = persona del local. */
+  --color-chat-ai: #1d6fd8;
+  --color-chat-ai-fg: #ffffff;
+  --color-chat-human: #15803d;
+  --color-chat-human-fg: #ffffff;
+  /* Cliente y avisos automáticos; borde solo en el modo claro (en el oscuro el fondo ya contrasta). */
+  --color-chat-customer: #1c2433;
+  --color-chat-notice: #262f41;
+  --color-chat-notice-fg: #f5f7fa;
+  --color-chat-edge: transparent;
+
+  /* Reportes: paleta sobria (azul, verde azulado, índigo, pizarra) para que se lea como un informe. */
+  --color-report: #4f8ef7;
+  --color-report-2: #2dd4bf;
+  --color-report-3: #818cf8;
+  --color-report-4: #94a3b8;
+
+  --color-accent-violet: #8b5cf6;
+  --color-accent-teal: #0e9fb3;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+
+  /* xl = 1360px: las tablets horizontales (1280px) usan el menú compacto y dejan espacio a Cocina. */
+  --breakpoint-xl: 85rem;
+
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+}
+
+/*
+ * Modo claro. Los estados usan tonos un poco más oscuros para que el texto se lea sobre blanco.
+ * `.theme-dark` vuelve a los colores oscuros dentro del modo claro: el menú lateral queda negro siempre porque el
+ * logo oficial tiene fondo negro.
+ */
+[data-theme="light"] {
+  color-scheme: light;
+  /* Fondo gris claro y bordes marcados: las tarjetas blancas tienen que despegarse del fondo. */
+  --color-bg: #e9edf3;
+  --color-surface: #ffffff;
+  --color-surface-2: #f3f5f9;
+  --color-surface-3: #e2e7ee;
+  --color-border: #cbd3df;
+  --color-fg: #111827;
+  --color-muted: #414b5a;
+  --color-subtle: #5b6472;
+
+  --color-brand: #e5175f;
+  --color-brand-strong: #c40f4e;
+  --color-brand-soft: #e5175f1f;
+
+  --color-status-new: #e11d48;
+  --color-status-preparing: #ea8a06;
+  --color-status-ready: #16a34a;
+  --color-status-delivery: #2563eb;
+  --color-status-done: #64748b;
+  --color-status-cancelled: #dc2626;
+
+  --color-chat-ai: #93c5fd;
+  --color-chat-ai-fg: #0b1f3a;
+  --color-chat-human: #4ade80;
+  --color-chat-human-fg: #052e16;
+  /* Sobre el fondo blanco del chat: cliente en gris marcado, avisos en amarillo pálido y borde oscuro en todos. */
+  --color-chat-customer: #e2e7ee;
+  --color-chat-notice: #fef3c7;
+  --color-chat-notice-fg: #422006;
+  --color-chat-edge: #374151;
+
+  --color-report: #1d4ed8;
+  --color-report-2: #0f766e;
+  --color-report-3: #4338ca;
+  --color-report-4: #475569;
+
+  --color-accent-violet: #7c3aed;
+  --color-success: #16a34a;
+  --color-warning: #d97706;
+  --color-danger: #dc2626;
+}
+
+/* Sombra suave en todas las tarjetas del modo claro (en el oscuro no hace falta: el fondo ya contrasta). No pisa las
+   sombras grandes de ventanas y menús ni toca el menú lateral. */
+[data-theme="light"] .rounded-card:is(.bg-surface, .bg-surface-2):not(.shadow-lg, .shadow-2xl, .theme-dark *) {
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.06),
+    0 4px 12px rgb(15 23 42 / 0.08);
+}
+
+[data-theme="light"] .theme-dark {
+  color-scheme: dark;
+  --color-surface: #141b26;
+  --color-surface-2: #1c2433;
+  --color-surface-3: #262f41;
+  --color-border: #2c3648;
+  --color-fg: #f5f7fa;
+  --color-muted: #9aa4b2;
+  --color-subtle: #6b7686;
+  --color-brand: #ff2d78;
+  --color-brand-strong: #e0185f;
+  --color-brand-soft: #ff2d7826;
+  --color-success: #22c55e;
+  --color-warning: #f59e0b;
+  --color-danger: #ef4444;
+  color: var(--color-fg);
+}
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body {
+    background-color: var(--color-bg);
+    color: var(--color-fg);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Foco visible y consistente para navegación por teclado. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand);
+    outline-offset: 2px;
+  }
+
+  ::selection {
+    background: var(--color-brand-soft);
+  }
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,107 @@
+# Producción (VPS). Sin puertos publicados para Postgres/Redis.
+# La red backend es interna: sin salida a internet ni acceso externo.
+# Panel y bot se conectan además a una red con salida (el bot la necesita para WhatsApp).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+
+  redis:
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256m
+
+  panel:
+    image: rotiseria-panel:prod
+    build:
+      target: runner
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+    # Sin puertos publicados: el reverse proxy HTTPS (servicio caddy) se conecta por la red `edge`.
+    networks:
+      - backend
+      - edge
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768m
+
+  bot:
+    image: rotiseria-bot:prod
+    build:
+      target: runner
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+    networks:
+      - backend
+      - edge
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512m
+
+  # Reverse proxy HTTPS (ops/caddy/Caddyfile). Único servicio con puertos abiertos a internet.
+  caddy:
+    image: caddy:2.10-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      PANEL_DOMAIN: ${PANEL_DOMAIN:?Definí PANEL_DOMAIN en .env (p. ej. pedidos.mirotiseria.com)}
+    ports:
+      - "${HTTP_PORT:-80}:80"
+      - "${HTTPS_PORT:-443}:443"
+      - "${HTTPS_PORT:-443}:443/udp"
+    volumes:
+      - ./ops/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      # Certificados: si se borran, Caddy los vuelve a pedir (Let's Encrypt limita cuántos por semana).
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      panel:
+        condition: service_healthy
+    networks:
+      - edge
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 128m
+
+  backup:
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256m
+
+networks:
+  backend:
+    internal: true
+  # Red con salida: reverse proxy y conexión del bot a WhatsApp.
+  edge: {}
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}

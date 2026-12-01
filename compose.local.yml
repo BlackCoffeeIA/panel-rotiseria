@@ -1,0 +1,80 @@
+# Modo negocio en una PC (INSTALL_MODE=pc en .env): las mismas imágenes de producción que en un servidor, pero sin
+# dominio ni HTTPS. El panel se publica en el puerto PANEL_HOST_PORT de la PC para entrar desde esa PC y, con
+# PANEL_BIND=0.0.0.0, desde tablets y celulares del Wi-Fi del local (por http://<IP de la PC>:3000).
+# Postgres y Redis no publican puertos. Todo se vuelve a prender solo (con Docker Desktop abierto al iniciar Windows).
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  postgres:
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 1g
+
+  redis:
+    restart: unless-stopped
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256m
+
+  panel:
+    image: rotiseria-panel:prod
+    build:
+      target: runner
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+      # Acepta la IP privada de la PC como origen (cambia si el router le da otra). Ver panel/src/lib/auth/origin.ts.
+      PANEL_ALLOW_LAN: ${PANEL_ALLOW_LAN:-false}
+    ports:
+      - "${PANEL_BIND:-127.0.0.1}:${PANEL_HOST_PORT:-3000}:3000"
+    networks:
+      - backend
+      - edge
+    deploy:
+      resources:
+        limits:
+          cpus: "1.0"
+          memory: 768m
+
+  bot:
+    image: rotiseria-bot:prod
+    build:
+      target: runner
+    restart: unless-stopped
+    logging: *default-logging
+    environment:
+      NODE_ENV: production
+    networks:
+      - backend
+      - edge
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 512m
+
+  backup:
+    logging: *default-logging
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256m
+
+networks:
+  backend:
+    internal: true
+  # Red con salida: el bot la necesita para WhatsApp y el panel para publicar su puerto.
+  edge: {}

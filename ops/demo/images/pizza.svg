@@ -1,0 +1,7 @@
+<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'><rect width='256' height='256' fill='#2a1620'/><circle cx='128' cy='128' r='104' fill='#3a1d2b'/>
+<circle cx='128' cy='128' r='80' fill='#d98a3d'/><circle cx='128' cy='128' r='68' fill='#c0392b'/>
+<circle cx='128' cy='128' r='64' fill='#f6d27a'/>
+<g fill='#c0392b'><circle cx='100' cy='105' r='11'/><circle cx='150' cy='98' r='11'/><circle cx='158' cy='148' r='11'/><circle cx='108' cy='158' r='11'/><circle cx='130' cy='128' r='9'/></g>
+<g fill='#2f3b22'><circle cx='125' cy='92' r='4'/><circle cx='85' cy='132' r='4'/><circle cx='170' cy='122' r='4'/><circle cx='138' cy='168' r='4'/></g>
+<g stroke='#b9772f' stroke-width='2'><line x1='128' y1='64' x2='128' y2='192'/><line x1='64' y1='128' x2='192' y2='128'/><line x1='83' y1='83' x2='173' y2='173'/><line x1='173' y1='83' x2='83' y2='173'/></g>
+</svg>
